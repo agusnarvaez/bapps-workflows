@@ -76,6 +76,37 @@ jobs:
         run: |
           printf '{"version":"%s","commit":"%s"}\n' "$(git describe --tags --always)" "$GITHUB_SHA" > "$DIR/version.json"
           find "$DIR" -name '*.map' -delete
+      # Herramienta de revisión de diseño (mailing-api /review/review.js): sólo en testing y sólo si bapps.yml tiene
+      # `design_review`. Se agrega a cada .html del build con `data-site` = id de bapps.yml y el resto de sus claves como
+      # data-*, más noindex. Prod nunca la lleva. Una página que ya carga review.js no se toca.
+      - name: Herramienta de revisión de diseño (testing)
+        if: inputs.kind == 'static' && inputs.env == 'testing' && hashFiles('bapps.yml') != ''
+        env: { DIR: '${{ inputs.build-dir }}' }
+        run: |
+          CFG=$(pipx run --spec yq==3.4.3 yq -c '{id, d: .design_review}' bapps.yml) python3 - <<'PY'
+          import html, json, os, pathlib, re, sys
+          c = json.loads(os.environ['CFG'])
+          d = c.get('d')
+          if not d:
+              print('bapps.yml sin design_review: no se agrega la herramienta de revisión')
+              sys.exit(0)
+          attrs = {'site': c['id'], **d}
+          src = attrs.get('api', 'https://mailing-api.bapps.com.ar').rstrip('/') + '/review/review.js'
+          tag = f'<script type="module" src="{html.escape(src)}"' + ''.join(
+              f' data-{k}="{html.escape(str(v))}"' for k, v in attrs.items()) + '></script>'
+          n = 0
+          for p in pathlib.Path(os.environ['DIR']).rglob('*.html'):
+              s = p.read_text(encoding='utf-8')
+              i = s.lower().rfind('</body>')
+              if i < 0 or '/review/review.js' in s:
+                  continue
+              s = s[:i] + tag + s[i:]
+              if not re.search(r'<meta[^>]+name=["\']?robots', s, re.I):
+                  s = re.sub(r'</head>', '<meta name="robots" content="noindex"></head>', s, count=1, flags=re.I)
+              p.write_text(s, encoding='utf-8')
+              n += 1
+          print(f'review.js agregado a {n} páginas ({attrs["site"]})')
+          PY
       # El runner propio ya está en la tailnet (la del host); Tailscale solo hace falta en los de GitHub.
       - if: vars.BAPPS_RUNNER == ''
         uses: tailscale/github-action@d1b6cd204f8dceda5b3eaad7f1f767be390056cd # v4.2.0

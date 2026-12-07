@@ -2,3 +2,4 @@ version: 1
 id: selftest-node
 kind: tool
 environments: {}
+design_review: { color: "#1A1A1A", side: left, what: los bocetos }
