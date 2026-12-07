@@ -208,6 +208,53 @@
           }
         }
       }
+    },
+    "security": {
+      "type": "object",
+      "properties": {
+        "exclude": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "design_review": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        },
+        "ink": {
+          "type": "string"
+        },
+        "bg": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "what": {
+          "type": "string"
+        },
+        "api": {
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

@@ -46,6 +46,17 @@ release-please: mantiene el release PR y, al mergearse, crea el tag y dispara `d
 
 Las plantillas para los repos están en `templates/`.
 
+### `deploy-vps.yml`: herramienta de revisión de diseño
+
+En `env: testing` y `kind: static`, si el `bapps.yml` del repo tiene `design_review`, agrega a cada `.html` del build el
+`<script>` de la herramienta de revisión de mailing-api (`/review/review.js`) con `data-site` = `id` y las claves de
+`design_review` como `data-*`, más `noindex`. Prod nunca la lleva. Así un proyecto en etapa de diseño no toca código:
+
+```yaml
+# bapps.yml
+design_review: { color: '#1A1A1A', bg: '#FFF9F0', what: las maquetas }
+```
+
 ### `selftest.yml`
 
 Prueba los dos de arriba contra los fixtures de `tests/`. No se llama desde afuera.
