@@ -44,6 +44,11 @@ jobs:
 
 release-please: mantiene el release PR y, al mergearse, crea el tag y dispara `deploy-prod.yml` del repo sobre ese tag. Outputs: `release_created`, `tag_name`. El job que lo llama necesita `contents`, `pull-requests`, `issues` y `actions` en `write` (ver `templates/release.yml`).
 
+Opcional: con los secretos `RELEASE_APP_CLIENT_ID` y `RELEASE_APP_KEY` (GitHub App "bapps-release", con Contents, Pull
+requests e Issues en escritura) y `secrets: inherit` en el job que lo llama, release-please abre el release PR con el
+token de la App. Así el PR no lo abre `github-actions[bot]` y el CI del repo corre solo: los PRs de ese bot quedan en
+`action_required` o fallan al arrancar. Sin esos secretos usa `github.token`, como antes.
+
 Las plantillas para los repos están en `templates/`.
 
 ### `deploy-vps.yml`: herramienta de revisión de diseño

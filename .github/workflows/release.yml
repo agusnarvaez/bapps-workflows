@@ -4,6 +4,11 @@ on:
     outputs:
       release_created: { value: '${{ jobs.release-please.outputs.release_created }}' }
       tag_name: { value: '${{ jobs.release-please.outputs.tag_name }}' }
+    # Opcionales: GitHub App "bapps-release". Con el token de la App el release PR no lo abre github-actions[bot] y el CI
+    # corre solo (los PRs de ese bot quedan en action_required o fallan al arrancar). Sin estos secretos, usa github.token.
+    secrets:
+      RELEASE_APP_CLIENT_ID: { required: false }
+      RELEASE_APP_KEY: { required: false }
 permissions:
   contents: read
 jobs:
@@ -13,10 +18,20 @@ jobs:
     outputs:
       release_created: ${{ steps.rp.outputs.release_created }}
       tag_name: ${{ steps.rp.outputs.tag_name }}
+    env:
+      HAS_APP: ${{ secrets.RELEASE_APP_KEY != '' && secrets.RELEASE_APP_CLIENT_ID != '' }}   # secrets no se puede usar en un if
     steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        if: env.HAS_APP == 'true'
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
       # Lee release-please-config.json y .release-please-manifest.json de la raíz del repo.
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: rp
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
       # Un tag creado con GITHUB_TOKEN no dispara workflows; workflow_dispatch sí (doc de GitHub). Así prod sale solo de acá.
       - name: Disparar deploy-prod sobre el tag
         if: steps.rp.outputs.release_created
