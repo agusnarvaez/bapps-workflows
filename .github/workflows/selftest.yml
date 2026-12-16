@@ -22,3 +22,22 @@ jobs:
         run: |
           check() { case "$1" in refs/tags/v*) echo permitido;; *) echo bloqueado;; esac; }
           [ "$(check refs/heads/main)" = bloqueado ] && [ "$(check refs/tags/v1.2.0)" = permitido ]
+  limites-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Los tres jobs (manifest, gitleaks, osv) tienen timeout-minutes
+        run: |
+          for job in manifest:qa.yml gitleaks:security.yml osv:security.yml; do
+            name="${job%%:*}"; file="${job##*:}"
+            awk -v job="$name" '
+              $0 ~ "^  "job":" { in_job=1; next }
+              in_job && /^  [a-zA-Z]/ { in_job=0 }
+              in_job && /timeout-minutes:/ { found=1 }
+              END { exit !found }
+            ' ".github/workflows/$file" || { echo "falta timeout-minutes en $name ($file)"; exit 1; }
+          done
+      - name: Los dos curl que bajan binarios usan --max-time
+        run: |
+          curl_lines=$(grep -c '^\s*curl .*--max-time' .github/workflows/security.yml)
+          [ "$curl_lines" -eq 2 ]
