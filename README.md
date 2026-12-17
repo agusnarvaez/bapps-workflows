@@ -5,6 +5,16 @@ los secretos los pasa cada repo que llama, con `secrets: inherit`.
 
 Se llaman siempre con el tag móvil `@v1`.
 
+### Mover `v1` (publicar una versión de los workflows)
+
+Mover `v1` cambia lo que corre en **todos** los repos a la vez. El ruleset "Tags de versión (v*): solo admin" bloquea
+crear, mover o borrar tags `v*` a todos menos al admin del repo (Agustín): ni las GitHub Apps del panel ni un token
+filtrado pueden hacerlo.
+
+1. El cambio entra a `main` por PR.
+2. Esperar `selftest` en verde **sobre ese mismo commit**: `gh run list --workflow selftest.yml --commit <sha>`.
+3. `git tag -f v1 <sha> && git push -f origin v1` (lo hace el admin).
+
 ## Workflows
 
 ### `qa.yml`
