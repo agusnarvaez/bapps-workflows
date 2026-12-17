@@ -9,7 +9,7 @@ jobs:
   security:
     uses: agusnarvaez/bapps-workflows/.github/workflows/security.yml@v1
   deploy:
-    needs: qa
+    needs: [qa, security]   # seguridad en rojo o corriendo frena el deploy, igual que QA
     uses: agusnarvaez/bapps-workflows/.github/workflows/deploy-vps.yml@v1
     with: { app: ID, env: testing, health-url: 'URL_TESTING/version.json', build-dir: BUILD_DIR }
     secrets: inherit
