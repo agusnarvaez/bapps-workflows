@@ -26,16 +26,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Los tres jobs (manifest, gitleaks, osv) tienen timeout-minutes
+      # La espera de turno en el runner propio gasta el tope del job (qa.yml): con menos de 60 min lo cancelan sin haber empezado.
+      - name: El tope del job cubre la espera (más de 60 min) y los pasos tienen el suyo
         run: |
-          for job in manifest:qa.yml gitleaks:security.yml osv:security.yml; do
-            name="${job%%:*}"; file="${job##*:}"
-            awk -v job="$name" '
-              $0 ~ "^  "job":" { in_job=1; next }
-              in_job && /^  [a-zA-Z]/ { in_job=0 }
-              in_job && /timeout-minutes:/ { found=1 }
-              END { exit !found }
-            ' ".github/workflows/$file" || { echo "falta timeout-minutes en $name ($file)"; exit 1; }
+          for file in qa security deploy-vps e2e; do
+            awk '
+              function cerrar() {
+                if (job && tope <= 60) { print FILENAME ": " job " necesita timeout-minutes de 60 + el trabajo (tiene " tope + 0 ")"; mal=1 }
+                if (job && !pasos) { print FILENAME ": " job " no tiene timeout-minutes en ningún paso"; mal=1 }
+              }
+              /^jobs:/ { en_jobs=1; next }
+              en_jobs && /^  [a-z]/ { cerrar(); job=$1; tope=pasos=0 }
+              /^    timeout-minutes:/ { tope=$2 }
+              /^      ( |-) timeout-minutes:/ { pasos++ }
+              END { cerrar(); exit mal }
+            ' ".github/workflows/$file.yml" || exit 1
           done
       - name: Los dos curl que bajan binarios usan --max-time
         run: |
