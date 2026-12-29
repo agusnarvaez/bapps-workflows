@@ -29,7 +29,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ${{ vars.BAPPS_RUNNER || 'ubuntu-latest' }}   # runner propio si el repo tiene BAPPS_RUNNER (bapps-console docs/setup/runner.md)
-    timeout-minutes: 20
+    timeout-minutes: 80   # 60 de espera (cupo.sh) + 20 de trabajo: ver qa.yml
     steps:
       - name: Prod solo desde un tag v* (lo crea release-please al mergear el release PR)
         if: inputs.env == 'prod' && !startsWith(github.ref, 'refs/tags/v')
@@ -53,6 +53,7 @@ jobs:
             [[ "$RSCRIPT" =~ ^[A-Za-z0-9/_.-]+$ && "$RSCRIPT" != *..* ]] || fail "remote-script inválido: $RSCRIPT"
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with: { fetch-depth: 0 }   # git describe necesita los tags
       - name: Variables de build
         if: inputs.kind == 'static'
@@ -61,10 +62,13 @@ jobs:
       # Node antes que pnpm: ver el comentario en qa.yml (pnpm/action-setup#251, runner propio).
       - if: inputs.kind == 'static' && hashFiles('package.json') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 15
         with: { node-version: '${{ inputs.node-version }}' }
       - if: inputs.kind == 'static' && hashFiles('pnpm-lock.yaml') != ''
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        timeout-minutes: 15
       - name: Build
+        timeout-minutes: 20
         if: inputs.kind == 'static' && hashFiles('package.json') != ''
         env: { CMD: '${{ inputs.build-command }}' }
         run: |
@@ -80,6 +84,7 @@ jobs:
       # `design_review`. Se agrega a cada .html del build con `data-site` = id de bapps.yml y el resto de sus claves como
       # data-*, más noindex. Prod nunca la lleva. Una página que ya carga review.js no se toca.
       - name: Herramienta de revisión de diseño (testing)
+        timeout-minutes: 5
         if: inputs.kind == 'static' && inputs.env == 'testing' && hashFiles('bapps.yml') != ''
         env: { DIR: '${{ inputs.build-dir }}' }
         run: |
@@ -110,6 +115,7 @@ jobs:
       # El runner propio ya está en la tailnet (la del host); Tailscale solo hace falta en los de GitHub.
       - if: vars.BAPPS_RUNNER == ''
         uses: tailscale/github-action@d1b6cd204f8dceda5b3eaad7f1f767be390056cd # v4.2.0
+        timeout-minutes: 5
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
@@ -121,6 +127,7 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s %s\n' "$HOST" "$HOST_KEY" >> ~/.ssh/known_hosts
       - name: Publicar (static, release atómico con symlink)
+        timeout-minutes: 20
         if: inputs.kind == 'static'
         env: { T: 'deploy@${{ inputs.vps-host }}', D: '/srv/apps/${{ inputs.app }}-${{ inputs.env }}', DIR: '${{ inputs.build-dir }}' }
         run: |
@@ -131,6 +138,7 @@ jobs:
           ssh "$T" "mkdir -p '$D/manifests' && cd '$D/releases/$GITHUB_SHA' && find . -type f -print0 | sort -z | xargs -0 -r sha256sum > '$D/manifests/$GITHUB_SHA.sha256'"
           ssh "$T" "ln -sfn '$D/releases/$GITHUB_SHA' '$D/current.tmp' && mv -Tf '$D/current.tmp' '$D/current' && ls -1dt '$D'/releases/* | tail -n +6 | xargs -r rm -rf && ls -1dt '$D'/manifests/* | tail -n +6 | xargs -r rm -f"
       - name: Publicar (script, patrón canastita)
+        timeout-minutes: 20
         if: inputs.kind == 'script'
         env: { T: 'deploy@${{ inputs.vps-host }}', D: '${{ inputs.remote-dir }}', S: '${{ inputs.remote-script }}', E: '${{ inputs.env }}' }
         run: |
